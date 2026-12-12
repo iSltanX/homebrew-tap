@@ -46,7 +46,7 @@ git diff
 
 يفشل التحديث كله إذا فقد ملف أو تغيّرت بصمة إصدار قائم أو تراجع رقم الإصدار أو اختلفت هوية الحزمة أو متطلباتها. راجع الإصدار الأصلي عند الفشل. إذا تغيّر الملف، انشر إصدارًا جديدًا بدل تعديل البصمة للوسم نفسه.
 
-يقتصر النشر على التشغيل المجدول أو اليدوي على `main`. بعد نجاح اختبارات macOS تعيد مهمة منفصلة توليد التعريفات من الإصدارات والبصمات فقط. تقارن شجرة Git كاملة وتدفع التغييرات إذا تطابقت. إذا سبقها تعديل للفرع، يرفض Git الدفع. أعد التشغيل على أحدث نسخة.
+يقتصر النشر على التشغيل المجدول أو اليدوي على `main`. يُختبر تثبيت الحزم المتوافقة وإزالتها على Apple Silicon وIntel. إذا لم يجد الفحص المجدول إصدارًا جديدًا، يتوقف بعد التحقق من الملفات. بعد نجاح الاختبارات تعيد مهمة منفصلة توليد التعريفات من الإصدارات والبصمات فقط. تقارن شجرة Git كاملة وتدفع التغييرات إذا تطابقت. إذا سبقها تعديل للفرع، يرفض Git الدفع. أعد التشغيل على أحدث نسخة.
 
 </div>
 
@@ -81,4 +81,4 @@ The [workflow](.github/workflows/tap.yml) verifies pinned releases on pull reque
 
 A missing asset, changed digest at an existing version, downgrade, unexpected app identity or changed system requirement fails the entire update. Investigate the upstream release. Publish a new version for changed bytes.
 
-Only scheduled and manual runs on `main` can publish. After macOS tests pass, a separate job regenerates definitions from version and digest pairs, compares the full Git tree and pushes a fast-forward commit if anything changed. If the branch advanced during testing, rerun against the new head.
+Only scheduled and manual runs on `main` can publish. The workflow installs and removes compatible packages on both Apple Silicon and Intel. An unchanged scheduled run stops after verification. Once the tests pass, a separate job regenerates definitions from version and digest pairs, compares the full Git tree and pushes a fast-forward commit if anything changed. If the branch advanced during testing, rerun against the new head.

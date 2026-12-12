@@ -15,20 +15,23 @@ concurrency:
   group: tap-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_ANALYTICS: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
 jobs:
   verify:
     runs-on: macos-15
     timeout-minutes: 30
-    env:
-      HOMEBREW_NO_AUTO_UPDATE: "1"
-      HOMEBREW_NO_ANALYTICS: "1"
-      HOMEBREW_NO_INSTALL_CLEANUP: "1"
-      PYTHONDONTWRITEBYTECODE: "1"
     outputs:
       pins: ${{ steps.candidate.outputs.pins }}
       tree: ${{ steps.candidate.outputs.tree }}
+      changed: ${{ steps.candidate.outputs.changed }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -54,66 +57,88 @@ jobs:
           for file in Casks/*.rb Formula/*.rb; do ruby -c "$file"; done
           git add -u -- packages.json Casks Formula
           git diff --cached --check
-          if ! git diff --cached --quiet; then
-            echo "pins=$(jq -c 'map_values({version,sha256})' packages.json)" >> "$GITHUB_OUTPUT"
-            echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
-          fi
+          echo "pins=$(jq -c 'map_values({version,sha256})' packages.json)" >> "$GITHUB_OUTPUT"
+          echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
+          if ! git diff --cached --quiet; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+
+  install:
+    needs: verify
+    if: github.event_name != 'schedule' || needs.verify.outputs.changed == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - *checkout
+      - &rebuild
+        name: Rebuild verified versions and compare the entire Git tree
+        env:
+          PINS: ${{ needs.verify.outputs.pins }}
+          VERIFIED_TREE: ${{ needs.verify.outputs.tree }}
+        run: |
+          printf '%s\n' "$PINS" | python3 scripts/update.py --apply-pins
+          python3 scripts/update.py --check
+          git add -u -- packages.json Casks Formula
+          git diff --cached --check
+          test "$(git write-tree)" = "$VERIFIED_TREE"
 
       - name: Load the candidate tap on a disposable runner
         run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
           tap="$(brew --repository)/Library/Taps/isltanx/homebrew-tap"
           git clone --quiet --local "$GITHUB_WORKSPACE" "$tap"
           cp -R Casks Formula "$tap/"
           if brew help trust >/dev/null 2>&1; then brew trust --tap isltanx/tap; fi
           brew readall --aliases isltanx/tap
-          brew style "$tap/Casks" "$tap/Formula"
-          brew audit --strict --tap isltanx/tap
+          if [[ "$(uname -m)" == arm64 ]]; then
+            brew style "$tap/Casks" "$tap/Formula"
+            brew audit --strict --tap isltanx/tap
+          fi
 
-      - name: Install, test and remove packages
+      - name: Install, test and remove compatible packages
         run: |
           apps="$(mktemp -d "$RUNNER_TEMP/apps.XXXXXXXX")"
-          for file in Casks/*.rb; do
+          for file in Casks/*.rb Formula/*.rb; do
             token="$(basename "$file" .rb)"
-            app="$(jq -r --arg t "$token" '.[$t].app' packages.json)"
-            brew install --cask --appdir="$apps" "isltanx/tap/$token"
-            test -d "$apps/$app"
-            xattr -p com.apple.quarantine "$apps/$app"
-            brew uninstall --cask "isltanx/tap/$token"
-            test ! -e "$apps/$app"
-          done
-          for file in Formula/*.rb; do
-            package="isltanx/tap/$(basename "$file" .rb)"
-            brew install --formula "$package"
-            brew test "$package"
-            brew uninstall --formula "$package"
+            target="$(jq -r --arg t "$token" '.[$t].arch' packages.json)"
+            if [[ "$target" != universal && "$target" != "$(uname -m)" ]]; then continue; fi
+            package="isltanx/tap/$token"
+            if [[ "$file" == Casks/* ]]; then
+              app="$(jq -r --arg t "$token" '.[$t].app' packages.json)"
+              brew install --cask --appdir="$apps" "$package"
+              test -d "$apps/$app"
+              xattr -p com.apple.quarantine "$apps/$app"
+              brew uninstall --cask "$package"
+              test ! -e "$apps/$app"
+            else
+              brew install --formula "$package"
+              brew test "$package"
+              brew uninstall --formula "$package"
+            fi
           done
 
   publish:
-    needs: verify
+    needs: [verify, install]
     if: >-
       github.repository == 'iSltanX/homebrew-tap' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
-      needs.verify.outputs.tree != ''
+      needs.verify.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Rebuild only the verified versions and compare the entire Git tree
-        env:
-          PINS: ${{ needs.verify.outputs.pins }}
-          VERIFIED_TREE: ${{ needs.verify.outputs.tree }}
+      - *checkout
+      - *rebuild
+      - name: Commit the tested definitions
         run: |
-          printf '%s\n' "$PINS" | python3 -B scripts/update.py --apply-pins
-          python3 -B scripts/update.py --check
-          git add -u -- packages.json Casks Formula
-          git diff --cached --check
-          test "$(git write-tree)" = "$VERIFIED_TREE"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'تحديث الحزم إلى الإصدارات المستقرة المتحقق منها'
