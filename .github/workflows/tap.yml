@@ -1,0 +1,124 @@
+name: Homebrew tap
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tap-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    outputs:
+      pins: ${{ steps.candidate.outputs.pins }}
+      tree: ${{ steps.candidate.outputs.tree }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test registry and update policy
+        run: |
+          python3 -m unittest discover -s tests -v
+          python3 scripts/update.py --check
+
+      - name: Download and verify stable releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            python3 scripts/update.py --update
+          else
+            python3 scripts/update.py --verify
+          fi
+
+      - name: Check the generated definitions
+        id: candidate
+        run: |
+          python3 scripts/update.py --check
+          for file in Casks/*.rb Formula/*.rb; do ruby -c "$file"; done
+          git add -u -- packages.json Casks Formula
+          git diff --cached --check
+          if ! git diff --cached --quiet; then
+            echo "pins=$(jq -c 'map_values({version,sha256})' packages.json)" >> "$GITHUB_OUTPUT"
+            echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Load the candidate tap on a disposable runner
+        run: |
+          tap="$(brew --repository)/Library/Taps/isltanx/homebrew-tap"
+          git clone --quiet --local "$GITHUB_WORKSPACE" "$tap"
+          cp -R Casks Formula "$tap/"
+          if brew help trust >/dev/null 2>&1; then brew trust --tap isltanx/tap; fi
+          brew readall --aliases isltanx/tap
+          brew style "$tap/Casks" "$tap/Formula"
+          brew audit --strict --tap isltanx/tap
+
+      - name: Install, test and remove packages
+        run: |
+          apps="$(mktemp -d "$RUNNER_TEMP/apps.XXXXXXXX")"
+          for file in Casks/*.rb; do
+            token="$(basename "$file" .rb)"
+            app="$(jq -r --arg t "$token" '.[$t].app' packages.json)"
+            brew install --cask --appdir="$apps" "isltanx/tap/$token"
+            test -d "$apps/$app"
+            xattr -p com.apple.quarantine "$apps/$app"
+            brew uninstall --cask "isltanx/tap/$token"
+            test ! -e "$apps/$app"
+          done
+          for file in Formula/*.rb; do
+            package="isltanx/tap/$(basename "$file" .rb)"
+            brew install --formula "$package"
+            brew test "$package"
+            brew uninstall --formula "$package"
+          done
+
+  publish:
+    needs: verify
+    if: >-
+      github.repository == 'iSltanX/homebrew-tap' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      needs.verify.outputs.tree != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rebuild only the verified versions and compare the entire Git tree
+        env:
+          PINS: ${{ needs.verify.outputs.pins }}
+          VERIFIED_TREE: ${{ needs.verify.outputs.tree }}
+        run: |
+          printf '%s\n' "$PINS" | python3 -B scripts/update.py --apply-pins
+          python3 -B scripts/update.py --check
+          git add -u -- packages.json Casks Formula
+          git diff --cached --check
+          test "$(git write-tree)" = "$VERIFIED_TREE"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'تحديث الحزم إلى الإصدارات المستقرة المتحقق منها'
+
+      - name: Fast-forward main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git -c credential.https://github.com.helper='!gh auth git-credential' push origin HEAD:refs/heads/main

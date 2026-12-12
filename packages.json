@@ -1,0 +1,103 @@
+{
+  "raff": {
+    "type": "cask",
+    "name": "Raff",
+    "repository": "iSltanX/Raff",
+    "description": "Clipboard manager with searchable local history",
+    "asset": "Raff_{version}_aarch64.dmg",
+    "checksums": "SHA256SUMS",
+    "app": "Raff.app",
+    "bundle_id": "com.raff.app",
+    "auto_updates": true,
+    "arch": "arm64",
+    "macos": "12.0",
+    "version": "8.0.0",
+    "sha256": "22cfea3e1efebff2fb5096f7e71b8b573c66f0cc69fde15c0851977b63afbaa4"
+  },
+  "nasq": {
+    "type": "cask",
+    "name": "Nasq",
+    "repository": "iSltanX/Nasq",
+    "description": "Format and shorten Arabic text for publication",
+    "asset": "Nasaq_{version}_aarch64.dmg",
+    "app": "Nasaq.app",
+    "bundle_id": "com.nasaq.app",
+    "auto_updates": true,
+    "arch": "arm64",
+    "macos": "11.0",
+    "version": "27.0.0",
+    "sha256": "cc245e2a310570f7be0d745c9996ea172ec92117af470090e2efb5ff1ba36456"
+  },
+  "baddel": {
+    "type": "cask",
+    "name": "Baddel",
+    "repository": "iSltanX/Baddel",
+    "description": "Correct text typed with the wrong Arabic or English keyboard layout",
+    "asset": "Baddel_{version}_universal.dmg",
+    "checksums": "SHA256SUMS",
+    "app": "Baddel.app",
+    "bundle_id": "com.isltanx.baddel",
+    "auto_updates": true,
+    "arch": "universal",
+    "macos": "13.0",
+    "version": "2.1.0",
+    "sha256": "fd641eec8722b1afeb363bb8f18b2f9db7b137834d0002f84461c1b9cd04a9d8"
+  },
+  "luma": {
+    "type": "cask",
+    "name": "Luma",
+    "repository": "iSltanX/Luma",
+    "description": "Distraction-free writing environment for Arabic",
+    "asset": "Luma_{version}_universal.dmg",
+    "app": "Luma.app",
+    "bundle_id": "com.sultanart.luma",
+    "arch": "universal",
+    "macos": "13.0",
+    "version": "1.1.0",
+    "sha256": "2f8974628110b164af788434b6a04d49e539a3061f6ffb6696549df5599322cf"
+  },
+  "naffith": {
+    "type": "cask",
+    "name": "Naffith",
+    "repository": "iSltanX/naffith",
+    "description": "Preview and run common command-line tasks in Arabic",
+    "asset": "_{version}_aarch64.dmg",
+    "app": "نَفِّذ.app",
+    "bundle_id": "com.naffith.satr",
+    "arch": "arm64",
+    "macos": "12.0",
+    "version": "0.2.0",
+    "sha256": "b0900d339e2f5088aa1a27ac52930aea7e90e29369f757fa74574bca994854c4"
+  },
+  "ayar": {
+    "type": "cask",
+    "name": "AYAR",
+    "repository": "iSltanX/AYAR",
+    "description": "Check code quality and verify fixes against local project standards",
+    "asset": "AYAR-{version}-macos-arm64.zip",
+    "checksums": "SHA256SUMS.txt",
+    "app": "AYAR.app",
+    "bundle_id": "com.bysltan.ayar",
+    "arch": "arm64",
+    "macos": "13.0",
+    "version": "0.1.1",
+    "sha256": "15df1d030c8a29aa465c5823a072420762f33190510da4134ea045d6080f2d28"
+  },
+  "tastir": {
+    "type": "formula",
+    "name": "Tastir",
+    "repository": "iSltanX/tastir",
+    "description": "Measure typography and validate layouts against design contracts",
+    "asset": "tastir-{version}-aarch64-apple-darwin.tar.gz",
+    "checksums": "SHA256SUMS",
+    "binary": "tastir",
+    "license": [
+      "MIT",
+      "Apache-2.0"
+    ],
+    "arch": "arm64",
+    "macos": "11.0",
+    "version": "0.1.0",
+    "sha256": "c4e74787320556e28a4b7e59fab25eaf56728c05832c207e97d6edb97f95c93d"
+  }
+}
