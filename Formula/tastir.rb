@@ -1,8 +1,8 @@
 class Tastir < Formula
   desc "Measure typography and validate layouts against design contracts"
   homepage "https://github.com/iSltanX/tastir"
-  url "https://github.com/iSltanX/tastir/releases/download/v0.1.0/tastir-0.1.0-aarch64-apple-darwin.tar.gz"
-  sha256 "c4e74787320556e28a4b7e59fab25eaf56728c05832c207e97d6edb97f95c93d"
+  url "https://github.com/iSltanX/tastir/releases/download/v0.2.0/tastir-0.2.0-aarch64-apple-darwin.tar.gz"
+  sha256 "ccd6a22078c6f082f5af94e12a0fdfcf38274663780f8a1426939f68d9d5eb35"
   license any_of: ["MIT", "Apache-2.0"]
 
   depends_on arch: :arm64
